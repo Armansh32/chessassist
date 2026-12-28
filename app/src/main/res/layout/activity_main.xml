@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="#1e1e1e">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="24dp">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="♟️ Шахматный помощник" android:textSize="22sp" android:textColor="#22c55e" android:layout_marginBottom="20dp"/>
+        <Button android:id="@+id/btnOverlay" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="1. Разрешить поверх приложений" android:layout_marginBottom="12dp"/>
+        <Button android:id="@+id/btnAcc" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="2. Включить доступность (авто-ход)" android:layout_marginBottom="12dp"/>
+        <Button android:id="@+id/btnLaunch" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Запустить помощник" android:backgroundTint="#22c55e" android:textColor="#fff"/>
+        <TextView android:id="@+id/tvStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#9ca3af" android:paddingTop="16dp"/>
+    </LinearLayout>
+</ScrollView>
