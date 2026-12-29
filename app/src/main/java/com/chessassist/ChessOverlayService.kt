@@ -47,7 +47,7 @@ class ChessOverlayService : Service() {
     private fun notif() = NotificationCompat.Builder(this, "ch").setContentTitle("Шахматный помощник").setContentText(status).setSmallIcon(android.R.drawable.ic_menu_compass).build()
     private fun startFG() {
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(NotificationChannel("ch", "Chess", NotificationManager.IMPORTANCE_LOW))
-        if (Build.VERSION.SDK_INT >= 29) startForeground(1, notif(), 0x40) else startForeground(1, notif())
+        startForeground(1, notif())
     }
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
         when (i?.action) {
