@@ -171,7 +171,18 @@ class ChessOverlayService : Service() {
     override fun onDestroy() { try { arrow?.let { wm.removeView(it) }; picker?.let { wm.removeView(it) } } catch (e: Exception) {}; vd?.release(); mp?.stop(); engine?.quit(); status = "Остановлен"; super.onDestroy() }
 }
 class FramePicker(ctx: Context, val cb: (Float, Float) -> Unit) : View(ctx) {
-    override fun onTouchEvent(e: MotionEvent): Boolean { if (e.action == MotionEvent.ACTION_DOWN) { cb(e.rawX, e.rawY); return true }; return false }
+    private val pts = ArrayList<PointF>()
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.action == MotionEvent.ACTION_DOWN) { pts.add(PointF(e.x, e.y)); cb(e.rawX, e.rawY); invalidate(); return true }
+        return true
+    }
+    override fun onDraw(cv: Canvas) {
+        cv.drawColor(Color.parseColor("#66000000"))
+        val t = Paint().apply { color = Color.WHITE; textSize = 44f; isAntiAlias = true; textAlign = Paint.Align.CENTER }
+        cv.drawText(ChessOverlayService.status, width / 2f, 140f, t)
+        val tp = Paint().apply { color = Color.parseColor("#A855F7"); style = Paint.Style.FILL }
+        for (q in pts) cv.drawCircle(q.x, q.y, 22f, tp)
+    }
 }
 class ArrowView(ctx: Context) : View(ctx) {
     private var a: PointF? = null; private var b: PointF? = null; private var col = Color.parseColor("#A855F7")
