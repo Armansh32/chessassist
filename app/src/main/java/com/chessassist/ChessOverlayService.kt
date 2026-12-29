@@ -13,9 +13,6 @@ import android.util.DisplayMetrics
 import android.view.*
 import android.widget.*
 import androidx.core.app.NotificationCompat
-import kotlin.math.abs
-import kotlin.math.min
-import kotlin.math.max
 
 class ChessOverlayService : Service() {
     companion object {
@@ -50,7 +47,7 @@ class ChessOverlayService : Service() {
     private fun notif() = NotificationCompat.Builder(this, "ch").setContentTitle("Шахматный помощник").setContentText("Работает").setSmallIcon(android.R.drawable.ic_menu_compass).build()
     private fun startFG() {
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(NotificationChannel("ch", "Chess", NotificationManager.IMPORTANCE_LOW))
-        if (Build.VERSION.SDK_INT >= 29) startForeground(1, notif(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION) else startForeground(1, notif())
+        if (Build.VERSION.SDK_INT >= 29) startForeground(1, notif(), 0x40) else startForeground(1, notif())
     }
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
         if (i?.action == ACTION_START) {
@@ -100,7 +97,7 @@ class ChessOverlayService : Service() {
         val dm = DisplayMetrics(); @Suppress("DEPRECATION") wm.defaultDisplay.getRealMetrics(dm)
         val p = FramePicker(this) { x, y ->
             if (pickStep == 0) { pickA = PointF(x, y); pickStep = 1; setStatus("Тапни правый нижний угол") }
-            else { frame = RectF(min(pickA.x, x), min(pickA.y, y), max(pickA.x, x), max(pickA.y, y)); setStatus("Рамка задана"); wm.removeView(p); picker = null }
+            else { frame = RectF(Math.min(pickA.x, x), Math.min(pickA.y, y), Math.max(pickA.x, x), Math.max(pickA.y, y)); setStatus("Рамка задана"); wm.removeView(p); picker = null }
         }
         val lp = WindowManager.LayoutParams(dm.widthPixels, dm.heightPixels,
             if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
@@ -153,8 +150,8 @@ class ChessOverlayService : Service() {
             var dark = 0; var light = 0; var sum = 0
             for (p in px) { val l = (Color.red(p) + Color.green(p) + Color.blue(p)) / 3; sum += l; if (l < 70) dark++; else if (l > 150) light++ }
             val mean = sum / px.size
-            val blob = max(dark, light)
-            if (blob > px.size * 0.18 && abs(mean - (if (light > dark) 200 else 90)) > 25) {
+            val blob = Math.max(dark, light)
+            if (blob > px.size * 0.18 && Math.abs(mean - (if (light > dark) 200 else 90)) > 25) {
                 val isWhite = light > dark * 1.3
                 val piece = when {
                     blob < px.size * 0.30 -> 'p'
