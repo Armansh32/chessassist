@@ -67,6 +67,9 @@ class ChessOverlayService : Service() {
             try {
                 val m = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
                 mp = m.getMediaProjection(CaptureRequestActivity.resultCode, CaptureRequestActivity.data!!)
+                mp.registerCallback(object : MediaProjection.Callback() {
+                    override fun onStop() { status = "Запись остановлена" }
+                }, h)
                 val dm = resources.displayMetrics
                 ir = ImageReader.newInstance(dm.widthPixels, dm.heightPixels, PixelFormat.RGBA_8888, 2)
                 vd = mp!!.createVirtualDisplay("cap", dm.widthPixels, dm.heightPixels, dm.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, ir!!.surface, null, null)
