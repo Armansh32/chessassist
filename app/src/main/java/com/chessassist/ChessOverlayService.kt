@@ -67,7 +67,7 @@ class ChessOverlayService : Service() {
             try {
                 val m = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
                 mp = m.getMediaProjection(CaptureRequestActivity.resultCode, CaptureRequestActivity.data!!)
-                mp.registerCallback(object : MediaProjection.Callback() {
+                mp?.registerCallback(object : MediaProjection.Callback() {
                     override fun onStop() { status = "Запись остановлена" }
                 }, h)
                 val dm = resources.displayMetrics
