@@ -66,15 +66,17 @@ class ChessOverlayService : Service() {
         return START_STICKY
     }
     private fun startCap() {
-        try {
-            startFG()
-            val m = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-            mp = m.getMediaProjection(CaptureRequestActivity.resultCode, CaptureRequestActivity.data!!)
-            val dm = resources.displayMetrics
-            ir = ImageReader.newInstance(dm.widthPixels, dm.heightPixels, PixelFormat.RGBA_8888, 2)
-            vd = mp!!.createVirtualDisplay("cap", dm.widthPixels, dm.heightPixels, dm.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, ir!!.surface, null, null)
-            status = "Запись экрана включена"
-        } catch (e: Exception) { status = "Cap error: ${e.message}" }
+        try { startFG() } catch (e: Exception) { status = "FG error: ${e.message}"; return }
+        h.postDelayed({
+            try {
+                val m = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                mp = m.getMediaProjection(CaptureRequestActivity.resultCode, CaptureRequestActivity.data!!)
+                val dm = resources.displayMetrics
+                ir = ImageReader.newInstance(dm.widthPixels, dm.heightPixels, PixelFormat.RGBA_8888, 2)
+                vd = mp!!.createVirtualDisplay("cap", dm.widthPixels, dm.heightPixels, dm.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, ir!!.surface, null, null)
+                status = "Запись экрана включена"
+            } catch (e: Exception) { status = "Cap error: ${e.message}" }
+        }, 300)
     }
     private fun buildArrow() {
         try {
