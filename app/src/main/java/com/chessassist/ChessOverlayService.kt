@@ -9,7 +9,6 @@ import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.*
-import android.util.DisplayMetrics
 import android.view.*
 import android.widget.*
 import androidx.core.app.NotificationCompat
@@ -42,7 +41,7 @@ class ChessOverlayService : Service() {
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         engine = StockfishEngine(this)
         buildPanel(); buildArrow()
-        h.postDelayed(::loop, 800)
+        h.postDelayed(Runnable { loop() }, 800)
     }
     private fun notif() = NotificationCompat.Builder(this, "ch").setContentTitle("Шахматный помощник").setContentText("Работает").setSmallIcon(android.R.drawable.ic_menu_compass).build()
     private fun startFG() {
@@ -54,7 +53,7 @@ class ChessOverlayService : Service() {
             startFG()
             val m = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             mp = m.getMediaProjection(CaptureRequestActivity.resultCode, CaptureRequestActivity.data!!)
-            val dm = DisplayMetrics(); @Suppress("DEPRECATION") wm.defaultDisplay.getRealMetrics(dm)
+            val dm = resources.displayMetrics
             ir = ImageReader.newInstance(dm.widthPixels, dm.heightPixels, PixelFormat.RGBA_8888, 2)
             vd = mp!!.createVirtualDisplay("cap", dm.widthPixels, dm.heightPixels, dm.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, ir!!.surface, null, null)
         }
@@ -84,7 +83,7 @@ class ChessOverlayService : Service() {
         panel = l; wm.addView(l, lp)
     }
     private fun buildArrow() {
-        val dm = DisplayMetrics(); @Suppress("DEPRECATION") wm.defaultDisplay.getRealMetrics(dm)
+        val dm = resources.displayMetrics
         arrow = ArrowView(this)
         val lp = WindowManager.LayoutParams(dm.widthPixels, dm.heightPixels,
             if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
@@ -94,10 +93,11 @@ class ChessOverlayService : Service() {
     private fun findBoard() { setStatus("Тапни 2 угла доски"); manualFrame() }
     private fun manualFrame() {
         pickStep = 0
-        val dm = DisplayMetrics(); @Suppress("DEPRECATION") wm.defaultDisplay.getRealMetrics(dm)
-        val p = FramePicker(this) { x, y ->
+        val dm = resources.displayMetrics
+        var p: FramePicker? = null
+        p = FramePicker(this) { x, y ->
             if (pickStep == 0) { pickA = PointF(x, y); pickStep = 1; setStatus("Тапни правый нижний угол") }
-            else { frame = RectF(Math.min(pickA.x, x), Math.min(pickA.y, y), Math.max(pickA.x, x), Math.max(pickA.y, y)); setStatus("Рамка задана"); wm.removeView(p); picker = null }
+            else { frame = RectF(Math.min(pickA.x, x), Math.min(pickA.y, y), Math.max(pickA.x, x), Math.max(pickA.y, y)); setStatus("Рамка задана"); p?.let { wm.removeView(it) }; picker = null }
         }
         val lp = WindowManager.LayoutParams(dm.widthPixels, dm.heightPixels,
             if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
@@ -137,7 +137,7 @@ class ChessOverlayService : Service() {
                 } else img.close()
             }
         } catch (e: Exception) {}
-        h.postDelayed(::loop, 700)
+        h.postDelayed(Runnable { loop() }, 700)
     }
     private fun recognize(bmp: Bitmap, fr: RectF): String? {
         val cw = fr.width() / 8f; val ch = fr.height() / 8f
