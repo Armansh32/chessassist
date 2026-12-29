@@ -38,7 +38,10 @@ class ChessOverlayService : Service() {
         super.onCreate()
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         engine = StockfishEngine(this)
-        engine?.onStatus = { s -> status = s }
+        val eng = engine
+        if (eng != null) {
+            eng.onStatus = { s: String -> status = s }
+        }
         buildArrow()
         status = "Работает"
         h.postDelayed(Runnable { loop() }, 800)
