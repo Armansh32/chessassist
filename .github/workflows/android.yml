@@ -8,13 +8,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
-      - name: Download stockfish
-        run: |
-          mkdir -p app/src/main/assets
-          curl -fL --max-time 120 -o app/src/main/assets/stockfish https://github.com/Armansh32/chessassist/releases/download/v1/stockfish
-          chmod +x app/src/main/assets/stockfish
-          ls -l app/src/main/assets/stockfish
-          file app/src/main/assets/stockfish || true
       - uses: gradle/actions/setup-gradle@v3
       - run: chmod +x gradlew
       - run: ./gradlew assembleDebug --no-daemon --stacktrace
