@@ -67,10 +67,10 @@ class ChessOverlayService : Service() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.START; x = 0; y = dp(60) }
         tv = TextView(this).apply { text = "Помощник"; setTextColor(Color.WHITE); textSize = 12f }
         l.addView(tv)
-        val rows = listOf(
-            listOf("Найти доску" to ::findBoard, "Рамка вручную" to ::manualFrame),
-            listOf("Авто" to ::toggleAuto, "Авто-ход" to ::autoMove),
-            listOf("Ход?" to ::showMove, "Сброс" to ::reset, "Выход" to ::stopSelf)
+        val rows: List<List<Pair<String, () -> Unit>>> = listOf(
+            listOf("Найти доску" to { findBoard() }, "Рамка вручную" to { manualFrame() }),
+            listOf("Авто" to { toggleAuto() }, "Авто-ход" to { autoMove() }),
+            listOf("Ход?" to { showMove() }, "Сброс" to { reset() }, "Выход" to { stopSelf() })
         )
         for (row in rows) {
             val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
