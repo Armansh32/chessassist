@@ -14,6 +14,8 @@ import android.view.*
 import android.widget.*
 import androidx.core.app.NotificationCompat
 import kotlin.math.abs
+import kotlin.math.min
+import kotlin.math.max
 
 class ChessOverlayService : Service() {
     companion object {
@@ -98,7 +100,7 @@ class ChessOverlayService : Service() {
         val dm = DisplayMetrics(); @Suppress("DEPRECATION") wm.defaultDisplay.getRealMetrics(dm)
         val p = FramePicker(this) { x, y ->
             if (pickStep == 0) { pickA = PointF(x, y); pickStep = 1; setStatus("Тапни правый нижний угол") }
-            else { frame = RectF(minOf(pickA.x, x), minOf(pickA.y, y), maxOf(pickA.x, x), maxOf(pickA.y, y)); setStatus("Рамка задана"); wm.removeView(p); picker = null }
+            else { frame = RectF(min(pickA.x, x), min(pickA.y, y), max(pickA.x, x), max(pickA.y, y)); setStatus("Рамка задана"); wm.removeView(p); picker = null }
         }
         val lp = WindowManager.LayoutParams(dm.widthPixels, dm.heightPixels,
             if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
@@ -151,7 +153,7 @@ class ChessOverlayService : Service() {
             var dark = 0; var light = 0; var sum = 0
             for (p in px) { val l = (Color.red(p) + Color.green(p) + Color.blue(p)) / 3; sum += l; if (l < 70) dark++; else if (l > 150) light++ }
             val mean = sum / px.size
-            val blob = maxOf(dark, light)
+            val blob = max(dark, light)
             if (blob > px.size * 0.18 && abs(mean - (if (light > dark) 200 else 90)) > 25) {
                 val isWhite = light > dark * 1.3
                 val piece = when {
@@ -166,7 +168,8 @@ class ChessOverlayService : Service() {
         }
         val sb = StringBuilder()
         for (r in 0 until 8) { var e = 0; for (c in 0 until 8) { if (board[r][c] == '.') e++ else { if (e > 0) { sb.append(e); e = 0 }; sb.append(board[r][c]) } }; if (e > 0) sb.append(e); if (r < 7) sb.append('/') }
-        val whiteKing = board.flatten().contains('K'); val blackKing = board.flatten().contains('k')
+        val all = board.flatMap { it.toList() }
+        val whiteKing = all.contains('K'); val blackKing = all.contains('k')
         if (!whiteKing || !blackKing) return null
         return sb.toString() + " w - - 0 1"
     }
