@@ -10,7 +10,6 @@ import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.*
 import android.view.*
-import android.widget.*
 import androidx.core.app.NotificationCompat
 
 class ChessOverlayService : Service() {
@@ -19,11 +18,10 @@ class ChessOverlayService : Service() {
         var frame: RectF? = null
         var fen: String? = null
         var best: String? = null
+        var status: String = "Остановлен"
     }
     private lateinit var wm: WindowManager
-    private var panel: LinearLayout? = null
     private var arrow: ArrowView? = null
-    private var tv: TextView? = null
     private var engine: StockfishEngine? = null
     private val h = Handler(Looper.getMainLooper())
     private var mp: MediaProjection? = null
@@ -40,83 +38,75 @@ class ChessOverlayService : Service() {
         super.onCreate()
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         engine = StockfishEngine(this)
-        buildPanel(); buildArrow()
+        engine?.onStatus = { s -> status = s }
+        buildArrow()
+        status = "Работает"
         h.postDelayed(Runnable { loop() }, 800)
     }
-    private fun notif() = NotificationCompat.Builder(this, "ch").setContentTitle("Шахматный помощник").setContentText("Работает").setSmallIcon(android.R.drawable.ic_menu_compass).build()
+    private fun notif() = NotificationCompat.Builder(this, "ch").setContentTitle("Шахматный помощник").setContentText(status).setSmallIcon(android.R.drawable.ic_menu_compass).build()
     private fun startFG() {
-        (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(NotificationChannel("ch", "Chess", NotificationManager.IMPORTANCE_LOW))
-        if (Build.VERSION.SDK_INT >= 29) startForeground(1, notif(), 0x40) else startForeground(1, notif())
+        try {
+            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(NotificationChannel("ch", "Chess", NotificationManager.IMPORTANCE_LOW))
+            if (Build.VERSION.SDK_INT >= 29) startForeground(1, notif(), 0x40) else startForeground(1, notif())
+        } catch (e: Exception) { status = "FG error: ${e.message}" }
     }
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
-        if (i?.action == ACTION_START) {
+        when (i?.action) {
+            ACTION_START -> startCap()
+            "frame" -> startFramePick()
+            "move" -> showMove()
+            "auto" -> { auto = !auto; status = if (auto) "Авто-подсказка ВКЛ" else "Авто-подсказка выкл" }
+            "automove" -> autoMove()
+            "reset" -> { fen = null; best = null; arrow?.clear(); arrow?.invalidate(); status = "Сброшен" }
+            "stop" -> stopSelf()
+        }
+        return START_STICKY
+    }
+    private fun startCap() {
+        try {
             startFG()
             val m = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             mp = m.getMediaProjection(CaptureRequestActivity.resultCode, CaptureRequestActivity.data!!)
             val dm = resources.displayMetrics
             ir = ImageReader.newInstance(dm.widthPixels, dm.heightPixels, PixelFormat.RGBA_8888, 2)
             vd = mp!!.createVirtualDisplay("cap", dm.widthPixels, dm.heightPixels, dm.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, ir!!.surface, null, null)
-        }
-        return START_STICKY
-    }
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    private fun buildPanel() {
-        val l = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#E6101418")); setPadding(dp(10), dp(10), dp(10), dp(10)) }
-        val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-            if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.START; x = 0; y = dp(60) }
-        tv = TextView(this).apply { text = "Помощник"; setTextColor(Color.WHITE); textSize = 12f }
-        l.addView(tv)
-        val rows: List<List<Pair<String, () -> Unit>>> = listOf(
-            listOf("Найти доску" to { findBoard() }, "Рамка вручную" to { manualFrame() }),
-            listOf("Авто" to { toggleAuto() }, "Авто-ход" to { autoMove() }),
-            listOf("Ход?" to { showMove() }, "Сброс" to { reset() }, "Выход" to { stopSelf() })
-        )
-        for (row in rows) {
-            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            for ((t, fn) in row) {
-                val b = Button(this).apply { text = t; setTextColor(Color.WHITE); textSize = 11f; setBackgroundColor(Color.parseColor("#374151")); setOnClickListener { fn() } }
-                r.addView(b)
-            }
-            l.addView(r)
-        }
-        panel = l; wm.addView(l, lp)
+            status = "Запись экрана включена"
+        } catch (e: Exception) { status = "Cap error: ${e.message}" }
     }
     private fun buildArrow() {
-        val dm = resources.displayMetrics
-        arrow = ArrowView(this)
-        val lp = WindowManager.LayoutParams(dm.widthPixels, dm.heightPixels,
-            if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT)
-        wm.addView(arrow, lp)
+        try {
+            val dm = resources.displayMetrics
+            arrow = ArrowView(this)
+            val lp = WindowManager.LayoutParams(dm.widthPixels, dm.heightPixels,
+                if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT)
+            wm.addView(arrow, lp)
+        } catch (e: Exception) { status = "Overlay error: ${e.message}" }
     }
-    private fun findBoard() { setStatus("Тапни 2 угла доски"); manualFrame() }
-    private fun manualFrame() {
-        pickStep = 0
+    private fun startFramePick() {
+        pickStep = 0; status = "Тапни левый-верхний угол доски"
         val dm = resources.displayMetrics
         var p: FramePicker? = null
         p = FramePicker(this) { x, y ->
-            if (pickStep == 0) { pickA = PointF(x, y); pickStep = 1; setStatus("Тапни правый нижний угол") }
-            else { frame = RectF(Math.min(pickA.x, x), Math.min(pickA.y, y), Math.max(pickA.x, x), Math.max(pickA.y, y)); setStatus("Рамка задана"); p?.let { wm.removeView(it) }; picker = null }
+            if (pickStep == 0) { pickA = PointF(x, y); pickStep = 1; status = "Тапни правый-нижний угол" }
+            else { frame = RectF(Math.min(pickA.x, x), Math.min(pickA.y, y), Math.max(pickA.x, x), Math.max(pickA.y, y)); status = "Рамка задана"; p?.let { try { wm.removeView(it) } catch (e: Exception) {} }; picker = null }
         }
         val lp = WindowManager.LayoutParams(dm.widthPixels, dm.heightPixels,
             if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT)
-        picker = p; wm.addView(p, lp)
+        picker = p; try { wm.addView(p, lp) } catch (e: Exception) { status = "Frame overlay error: ${e.message}" }
     }
-    private fun toggleAuto() { auto = !auto; setStatus(if (auto) "Авто ВКЛ" else "Авто выкл") }
     private fun showMove() {
-        val f = fen ?: run { setStatus("Нет FEN"); return }
-        engine?.analyze(f, 900) { mv -> if (mv.length >= 4 && mv != "(none)") { best = mv; drawArrow(mv); setStatus("Ход: ${mv.uppercase()}") } }
+        val f = fen ?: run { status = "Нет FEN — подожди или задай рамку"; return }
+        status = "Думаю..."
+        engine?.analyze(f, 900) { mv -> if (mv.length >= 4 && mv != "(none)") { best = mv; drawArrow(mv); status = "Ход: ${mv.uppercase()}" } else status = "Нет хода" }
     }
     private fun autoMove() {
-        val mv = best ?: run { setStatus("Сначала «Ход?»"); return }
-        val fr = frame ?: run { setStatus("Задань рамку"); return }
+        val mv = best ?: run { status = "Сначала «Ход?»"; return }
+        val fr = frame ?: run { status = "Задань рамку"; return }
         val a = sqCenter(fr, mv.substring(0, 2)); val b = sqCenter(fr, mv.substring(2, 4))
-        ChessAccessibilityService.instance?.drag(a.x, a.y, b.x, b.y); setStatus("Выполнен ${mv.uppercase()}")
+        ChessAccessibilityService.instance?.drag(a.x, a.y, b.x, b.y); status = "Выполнен ${mv.uppercase()}"
     }
-    private fun reset() { fen = null; best = null; arrow?.clear() }
-    private fun setStatus(s: String) { h.post { tv?.text = s } }
     private fun loop() {
         try {
             val img = ir?.acquireLatestImage()
@@ -133,7 +123,7 @@ class ChessOverlayService : Service() {
                     }
                     img.close()
                     val f = recognize(bmp, fr)
-                    if (f != null && f != lastFen) { lastFen = f; fen = f; if (auto) showMove() }
+                    if (f != null && f != lastFen) { lastFen = f; fen = f; if (auto) { status = "Авто: думаю..."; engine?.analyze(f, 900) { mv -> if (mv.length >= 4 && mv != "(none)") { best = mv; drawArrow(mv); status = "Ход: ${mv.uppercase()}" } } } }
                 } else img.close()
             }
         } catch (e: Exception) {}
@@ -166,8 +156,7 @@ class ChessOverlayService : Service() {
         val sb = StringBuilder()
         for (r in 0 until 8) { var e = 0; for (c in 0 until 8) { if (board[r][c] == '.') e++ else { if (e > 0) { sb.append(e); e = 0 }; sb.append(board[r][c]) } }; if (e > 0) sb.append(e); if (r < 7) sb.append('/') }
         val all = board.flatMap { it.toList() }
-        val whiteKing = all.contains('K'); val blackKing = all.contains('k')
-        if (!whiteKing || !blackKing) return null
+        if (!all.contains('K') || !all.contains('k')) return null
         return sb.toString() + " w - - 0 1"
     }
     private fun sqCenter(fr: RectF, sq: String): PointF {
@@ -175,7 +164,7 @@ class ChessOverlayService : Service() {
         return PointF(fr.left + (f + 0.5f) * fr.width() / 8f, fr.top + (r + 0.5f) * fr.height() / 8f)
     }
     private fun drawArrow(mv: String) { val fr = frame ?: return; arrow?.setArrow(sqCenter(fr, mv.substring(0, 2)), sqCenter(fr, mv.substring(2, 4)), Color.parseColor("#A855F7")); arrow?.invalidate() }
-    override fun onDestroy() { try { panel?.let { wm.removeView(it) }; arrow?.let { wm.removeView(it) }; picker?.let { wm.removeView(it) } } catch (e: Exception) {}; vd?.release(); mp?.stop(); engine?.quit(); super.onDestroy() }
+    override fun onDestroy() { try { arrow?.let { wm.removeView(it) }; picker?.let { wm.removeView(it) } } catch (e: Exception) {}; vd?.release(); mp?.stop(); engine?.quit(); status = "Остановлен"; super.onDestroy() }
 }
 class FramePicker(ctx: Context, val cb: (Float, Float) -> Unit) : View(ctx) {
     override fun onTouchEvent(e: MotionEvent): Boolean { if (e.action == MotionEvent.ACTION_DOWN) { cb(e.rawX, e.rawY); return true }; return false }
