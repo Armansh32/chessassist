@@ -15,6 +15,7 @@ import androidx.core.app.NotificationCompat
 
 class ChessOverlayService : Service() {
     companion object {
+        const val ACTION_START = "start"
         var frame: RectF? = null
         var fen: String? = null
         var best: String? = null
