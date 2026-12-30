@@ -133,8 +133,7 @@ class ChessOverlayService : Service() {
             if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT
         )
-        lp.gravity = Gravity.TOP or Gravity.START
-        lp.x = 50; lp.y = 100
+        lp.gravity = Gravity.CENTER
         wm.addView(menuView, lp)
         h.postDelayed(Runnable { updateStatus(statusTxt) }, 1000)
     }
