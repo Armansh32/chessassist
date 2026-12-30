@@ -130,7 +130,7 @@ class ChessOverlayService : Service() {
         val dm = resources.displayMetrics
         val lp = WindowManager.LayoutParams(
             (320 * scale).toInt(), (620 * scale).toInt(),
-            if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.TYPE_SYSTEM_ALERT,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT
         )
         lp.gravity = Gravity.CENTER
@@ -146,7 +146,7 @@ class ChessOverlayService : Service() {
             val dm = resources.displayMetrics
             arrow = ArrowView(this)
             val lp = WindowManager.LayoutParams(dm.widthPixels, dm.heightPixels,
-                if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
+                WindowManager.LayoutParams.TYPE_SYSTEM_ALERT,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT)
             wm.addView(arrow, lp)
         } catch (e: Exception) { status = "Overlay error: ${e.message}" }
@@ -199,7 +199,7 @@ class ChessOverlayService : Service() {
             else { frame = RectF(Math.min(pickA.x, x), Math.min(pickA.y, y), Math.max(pickA.x, x), Math.max(pickA.y, y)); boardFound = true; status = "Рамка задана"; p?.let { try { wm.removeView(it) } catch (e: Exception) {} } }
         }
         val lp = WindowManager.LayoutParams(dm.widthPixels, dm.heightPixels,
-            if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.TYPE_SYSTEM_ALERT,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT)
         try { wm.addView(p, lp) } catch (e: Exception) { status = "Frame overlay error: ${e.message}" }
     }
