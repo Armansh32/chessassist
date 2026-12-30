@@ -25,6 +25,13 @@ class MainActivity : AppCompatActivity() {
         }
         btnOverlay.setOnClickListener {
             startService(Intent(this, ChessOverlayService::class.java).apply { action = "start" })
+            val prefs = listOf("com.chess.com", "com.chess")
+            var target: String? = prefs.firstOrNull { packageManager.getLaunchIntentForPackage(it) != null }
+            if (target == null) target = packageManager.getInstalledPackages(0).map { it.packageName }
+                .firstOrNull { it.contains("chess") && it != packageName && packageManager.getLaunchIntentForPackage(it) != null }
+            val launch = target?.let { packageManager.getLaunchIntentForPackage(it) }
+            if (launch != null) { launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(launch) }
+            else { ChessOverlayService.status = "Шахматы не найдены" }
             finish()
         }
         btnSettings.setOnClickListener {
