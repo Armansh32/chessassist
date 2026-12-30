@@ -41,8 +41,8 @@ class ChessOverlayService : Service() {
         engine = StockfishEngine(this)
         val eng = engine
         if (eng != null) { eng.onStatus = { s: String -> status = s } }
-        buildMenu()
         buildArrow()
+        buildMenu()
         status = "Работает"
         h.postDelayed(Runnable { loop() }, 800)
     }
@@ -88,7 +88,7 @@ class ChessOverlayService : Service() {
         val alpha = (menuAlpha * 255 / 100).coerceIn(0, 255)
         menuView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.argb(alpha, 30, 30, 30))
+            background = GradientDrawable().apply { setColor(Color.argb(235, 18, 18, 22)); setStroke(4, Color.parseColor("#A855F7")); cornerRadius = 24f }
             setPadding(20, 20, 20, 20)
         }
         val title = TextView(this).apply {
@@ -128,7 +128,7 @@ class ChessOverlayService : Service() {
         menuView?.addView(btnExit)
         val dm = resources.displayMetrics
         val lp = WindowManager.LayoutParams(
-            (300 * scale).toInt(), WindowManager.LayoutParams.WRAP_CONTENT,
+            (320 * scale).toInt(), (620 * scale).toInt(),
             if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT
         )
