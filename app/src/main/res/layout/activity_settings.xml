@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="#1a1a1a">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="20dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Настройки помощника" android:textColor="#fff" android:textSize="20sp" android:padding="10dp"/>
+        <TextView android:id="@+id/txtMenuSize" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Размер меню: 100%" android:textColor="#ccc" android:padding="5dp"/>
+        <SeekBar android:id="@+id/seekMenuSize" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="200"/>
+        <TextView android:id="@+id/txtMenuAlpha" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Прозрачность меню: 52%" android:textColor="#ccc" android:padding="5dp"/>
+        <SeekBar android:id="@+id/seekMenuAlpha" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100"/>
+        <TextView android:id="@+id/txtArrowSize" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Толщина стрелки: 15%" android:textColor="#ccc" android:padding="5dp"/>
+        <SeekBar android:id="@+id/seekArrowSize" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="50"/>
+        <CheckBox android:id="@+id/chkMoveLabel" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Подпись хода у стрелки" android:textColor="#fff" android:padding="5dp"/>
+        <CheckBox android:id="@+id/chkThreats" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Показывать угрозы" android:textColor="#fff" android:padding="5dp"/>
+        <CheckBox android:id="@+id/chkCaptures" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Показывать какие фигуры можно забрать" android:textColor="#fff" android:padding="5dp"/>
+        <CheckBox android:id="@+id/chkVibrate" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Вибрация при шахе и угрозах" android:textColor="#fff" android:padding="5dp"/>
+    </LinearLayout>
+</ScrollView>

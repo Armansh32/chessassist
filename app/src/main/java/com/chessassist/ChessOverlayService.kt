@@ -10,28 +10,28 @@ import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.*
 import android.view.*
+import android.widget.*
 import androidx.core.app.NotificationCompat
 
 class ChessOverlayService : Service() {
     companion object {
-        const val ACTION_START = "start"
         var frame: RectF? = null
         var fen: String? = null
         var best: String? = null
         var status: String = "Остановлен"
+        var autoMode = false
     }
     private lateinit var wm: WindowManager
+    private var menuView: LinearLayout? = null
     private var arrow: ArrowView? = null
     private var engine: StockfishEngine? = null
     private val h = Handler(Looper.getMainLooper())
     private var mp: MediaProjection? = null
     private var ir: ImageReader? = null
     private var vd: VirtualDisplay? = null
-    private var auto = false
     private var lastFen: String? = null
-    private var pickStep = 0
-    private var pickA = PointF()
-    private var picker: FramePicker? = null
+    private var auto = false
+    private var boardFound = false
 
     override fun onBind(i: Intent?): IBinder? = null
     override fun onCreate() {
@@ -40,6 +40,7 @@ class ChessOverlayService : Service() {
         engine = StockfishEngine(this)
         val eng = engine
         if (eng != null) { eng.onStatus = { s: String -> status = s } }
+        buildMenu()
         buildArrow()
         status = "Работает"
         h.postDelayed(Runnable { loop() }, 800)
@@ -51,12 +52,13 @@ class ChessOverlayService : Service() {
     }
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
         when (i?.action) {
-            ACTION_START -> startCap()
-            "frame" -> startFramePick()
-            "move" -> showMove()
-            "auto" -> { auto = !auto; status = if (auto) "Авто-подсказка ВКЛ" else "Авто-подсказка выкл" }
+            "start" -> startCap()
+            "findBoard" -> findBoardAuto()
+            "manualFrame" -> startFramePick()
+            "auto" -> { auto = !auto; status = if (auto) "Авто ВКЛ" else "Авто ВЫКЛ" }
             "automove" -> autoMove()
-            "reset" -> { fen = null; best = null; arrow?.clear(); arrow?.invalidate(); status = "Сброшен" }
+            "move" -> showMove()
+            "reset" -> { fen = null; best = null; boardFound = false; arrow?.clear(); arrow?.invalidate(); status = "Сброшен" }
             "stop" -> stopSelf()
         }
         return START_STICKY
@@ -66,7 +68,7 @@ class ChessOverlayService : Service() {
         h.postDelayed(Runnable {
             try {
                 val m = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-                mp = m.getMediaProjection(CaptureRequestActivity.resultCode, CaptureRequestActivity.data!!)
+                mp = m.getMediaProjection(MainActivity.resultCode, MainActivity.data!!)
                 mp?.registerCallback(object : MediaProjection.Callback() {
                     override fun onStop() { status = "Запись остановлена" }
                 }, h)
@@ -76,6 +78,67 @@ class ChessOverlayService : Service() {
                 status = "Запись экрана включена"
             } catch (e: Exception) { status = "Cap error: ${e.message}" }
         }, 500)
+    }
+    private fun buildMenu() {
+        val sp = getSharedPreferences("settings", MODE_PRIVATE)
+        val menuSize = sp.getInt("menuSize", 100)
+        val menuAlpha = sp.getInt("menuAlpha", 52)
+        val scale = menuSize / 100f
+        val alpha = (menuAlpha * 255 / 100).coerceIn(0, 255)
+        menuView = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.argb(alpha, 30, 30, 30))
+            setPadding(20, 20, 20, 20)
+        }
+        val title = TextView(this).apply {
+            text = "♞ Шахматный помощник"
+            setTextColor(Color.WHITE)
+            textSize = 18f * scale
+            setPadding(0, 0, 0, 10)
+        }
+        menuView?.addView(title)
+        val statusTxt = TextView(this).apply {
+            text = "Статус: $status"
+            setTextColor(Color.LTGRAY)
+            textSize = 14f * scale
+            setPadding(0, 0, 0, 10)
+        }
+        menuView?.addView(statusTxt)
+        val btnFind = Button(this).apply { text = "Найти доску"; textSize = 14f * scale }
+        btnFind.setOnClickListener { findBoardAuto() }
+        menuView?.addView(btnFind)
+        val btnManual = Button(this).apply { text = "Рамка вручную"; textSize = 14f * scale }
+        btnManual.setOnClickListener { startFramePick() }
+        menuView?.addView(btnManual)
+        val btnAuto = Button(this).apply { text = "Авто: ВЫКЛ"; textSize = 14f * scale }
+        btnAuto.setOnClickListener { auto = !auto; btnAuto.text = "Авто: ${if (auto) "ВКЛ" else "ВЫКЛ"}"; status = if (auto) "Авто ВКЛ" else "Авто ВЫКЛ" }
+        menuView?.addView(btnAuto)
+        val btnAutoMove = Button(this).apply { text = "Авто-ход"; textSize = 14f * scale }
+        btnAutoMove.setOnClickListener { autoMove() }
+        menuView?.addView(btnAutoMove)
+        val btnMove = Button(this).apply { text = "Ход?"; textSize = 14f * scale }
+        btnMove.setOnClickListener { showMove() }
+        menuView?.addView(btnMove)
+        val btnReset = Button(this).apply { text = "Сброс"; textSize = 14f * scale }
+        btnReset.setOnClickListener { fen = null; best = null; boardFound = false; arrow?.clear(); arrow?.invalidate(); status = "Сброшен" }
+        menuView?.addView(btnReset)
+        val btnExit = Button(this).apply { text = "Выход"; textSize = 14f * scale }
+        btnExit.setOnClickListener { stopSelf() }
+        menuView?.addView(btnExit)
+        val dm = resources.displayMetrics
+        val lp = WindowManager.LayoutParams(
+            (300 * scale).toInt(), WindowManager.LayoutParams.WRAP_CONTENT,
+            if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT
+        )
+        lp.gravity = Gravity.TOP or Gravity.START
+        lp.x = 50; lp.y = 100
+        wm.addView(menuView, lp)
+        h.postDelayed(Runnable { updateStatus(statusTxt) }, 1000)
+    }
+    private fun updateStatus(txt: TextView) {
+        txt.text = "Статус: $status"
+        h.postDelayed(Runnable { updateStatus(txt) }, 1000)
     }
     private fun buildArrow() {
         try {
@@ -87,26 +150,65 @@ class ChessOverlayService : Service() {
             wm.addView(arrow, lp)
         } catch (e: Exception) { status = "Overlay error: ${e.message}" }
     }
+    private fun findBoardAuto() {
+        status = "Ищу доску..."
+        val img = ir?.acquireLatestImage()
+        if (img == null) { status = "Нет кадра"; return }
+        val bmp = Bitmap.createBitmap(img.width, img.height, Bitmap.Config.ARGB_8888)
+        val pl = img.planes[0]; val buf = pl.buffer
+        val rowStride = pl.rowStride; val pix = IntArray(img.width)
+        for (y in 0 until img.height) {
+            buf.position(y * rowStride)
+            for (x in 0 until img.width) { val b0 = buf.get().toInt() and 0xFF; val b1 = buf.get().toInt() and 0xFF; val b2 = buf.get().toInt() and 0xFF; val b3 = buf.get().toInt() and 0xFF; pix[x] = (b3 shl 24) or (b0 shl 16) or (b1 shl 8) or b2 }
+            bmp.setPixels(pix, 0, img.width, 0, y, img.width, 1)
+        }
+        img.close()
+        val fr = detectBoard(bmp)
+        if (fr != null) { frame = fr; boardFound = true; status = "Доска найдена" }
+        else { status = "Доска не найдена. Попробуй 'Рамка вручную'." }
+    }
+    private fun detectBoard(bmp: Bitmap): RectF? {
+        val w = bmp.width; val h = bmp.height
+        val stepX = w / 20; val stepY = h / 20
+        var bestScore = 0f; var bestRect: RectF? = null
+        for (x in 0 until w - stepX * 8 step stepX) {
+            for (y in 0 until h - stepY * 8 step stepY) {
+                val cellW = stepX; val cellH = stepY
+                var score = 0f
+                for (r in 0 until 8) for (c in 0 until 8) {
+                    val cx = x + c * cellW + cellW / 2; val cy = y + r * cellH + cellH / 2
+                    if (cx >= w || cy >= h) continue
+                    val px = bmp.getPixel(cx, cy)
+                    val lum = (Color.red(px) + Color.green(px) + Color.blue(px)) / 3
+                    val isLight = (r + c) % 2 == 0
+                    if ((isLight && lum > 150) || (!isLight && lum < 100)) score += 1f
+                }
+                if (score > bestScore) { bestScore = score; bestRect = RectF(x.toFloat(), y.toFloat(), (x + 8 * cellW).toFloat(), (y + 8 * cellH).toFloat()) }
+            }
+        }
+        return if (bestScore > 40) bestRect else null
+    }
     private fun startFramePick() {
-        pickStep = 0; status = "Тапни левый-верхний угол доски"
+        status = "Тапни левый-верхний угол доски"
         val dm = resources.displayMetrics
         var p: FramePicker? = null
+        var pickStep = 0; var pickA = PointF()
         p = FramePicker(this) { x, y ->
             if (pickStep == 0) { pickA = PointF(x, y); pickStep = 1; status = "Тапни правый-нижний угол" }
-            else { frame = RectF(Math.min(pickA.x, x), Math.min(pickA.y, y), Math.max(pickA.x, x), Math.max(pickA.y, y)); status = "Рамка задана"; p?.let { try { wm.removeView(it) } catch (e: Exception) {} }; picker = null }
+            else { frame = RectF(Math.min(pickA.x, x), Math.min(pickA.y, y), Math.max(pickA.x, x), Math.max(pickA.y, y)); boardFound = true; status = "Рамка задана"; p?.let { try { wm.removeView(it) } catch (e: Exception) {} } }
         }
         val lp = WindowManager.LayoutParams(dm.widthPixels, dm.heightPixels,
             if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT)
-        picker = p; try { wm.addView(p, lp) } catch (e: Exception) { status = "Frame overlay error: ${e.message}" }
+        try { wm.addView(p, lp) } catch (e: Exception) { status = "Frame overlay error: ${e.message}" }
     }
     private fun showMove() {
-        val f = fen ?: run { status = "Нет FEN — подожди или задай рамку"; return }
+        val f = fen ?: run { status = "Нет FEN — задай рамку"; return }
         status = "Думаю..."
         engine?.analyze(f, 900) { mv -> if (mv.length >= 4 && mv != "(none)") { best = mv; drawArrow(mv); status = "Ход: ${mv.uppercase()}" } else status = "Нет хода" }
     }
     private fun autoMove() {
-        val mv = best ?: run { status = "Сначала «Ход?»"; return }
+        val mv = best ?: run { status = "Сначала 'Ход?'"; return }
         val fr = frame ?: run { status = "Задань рамку"; return }
         val a = sqCenter(fr, mv.substring(0, 2)); val b = sqCenter(fr, mv.substring(2, 4))
         ChessAccessibilityService.instance?.drag(a.x, a.y, b.x, b.y); status = "Выполнен ${mv.uppercase()}"
@@ -116,7 +218,7 @@ class ChessOverlayService : Service() {
             val img = ir?.acquireLatestImage()
             if (img != null) {
                 val fr = frame
-                if (fr != null) {
+                if (fr != null && boardFound) {
                     val bmp = Bitmap.createBitmap(img.width, img.height, Bitmap.Config.ARGB_8888)
                     val pl = img.planes[0]; val buf = pl.buffer
                     val rowStride = pl.rowStride; val pix = IntArray(img.width)
@@ -167,8 +269,8 @@ class ChessOverlayService : Service() {
         val f = sq[0] - 'a'; val r = 7 - (sq[1] - '1')
         return PointF(fr.left + (f + 0.5f) * fr.width() / 8f, fr.top + (r + 0.5f) * fr.height() / 8f)
     }
-    private fun drawArrow(mv: String) { val fr = frame ?: return; arrow?.setArrow(sqCenter(fr, mv.substring(0, 2)), sqCenter(fr, mv.substring(2, 4)), Color.parseColor("#A855F7")); arrow?.invalidate() }
-    override fun onDestroy() { try { arrow?.let { wm.removeView(it) }; picker?.let { wm.removeView(it) } } catch (e: Exception) {}; vd?.release(); mp?.stop(); engine?.quit(); status = "Остановлен"; super.onDestroy() }
+    private fun drawArrow(mv: String) { val fr = frame ?: return; arrow?.setArrow(sqCenter(fr, mv.substring(0, 2)), sqCenter(fr, mv.substring(2, 4)), Color.parseColor("#A855F7"), mv); arrow?.invalidate() }
+    override fun onDestroy() { try { menuView?.let { wm.removeView(it) }; arrow?.let { wm.removeView(it) } } catch (e: Exception) {}; vd?.release(); mp?.stop(); engine?.quit(); status = "Остановлен"; super.onDestroy() }
 }
 class FramePicker(ctx: Context, val cb: (Float, Float) -> Unit) : View(ctx) {
     private val pts = ArrayList<PointF>()
@@ -185,9 +287,9 @@ class FramePicker(ctx: Context, val cb: (Float, Float) -> Unit) : View(ctx) {
     }
 }
 class ArrowView(ctx: Context) : View(ctx) {
-    private var a: PointF? = null; private var b: PointF? = null; private var col = Color.parseColor("#A855F7")
-    fun setArrow(from: PointF, to: PointF, c: Int) { a = from; b = to; col = c }
-    fun clear() { a = null; b = null }
+    private var a: PointF? = null; private var b: PointF? = null; private var col = Color.parseColor("#A855F7"); private var label = ""
+    fun setArrow(from: PointF, to: PointF, c: Int, lbl: String) { a = from; b = to; col = c; label = lbl }
+    fun clear() { a = null; b = null; label = "" }
     override fun onDraw(cv: Canvas) { val p = a ?: return; val q = b ?: return
         val pa = Paint().apply { color = col; strokeWidth = 14f; strokeCap = Paint.Cap.ROUND; isAntiAlias = true }
         cv.drawLine(p.x, p.y, q.x, q.y, pa)
@@ -195,5 +297,6 @@ class ArrowView(ctx: Context) : View(ctx) {
         val p1 = PointF((q.x - hd * Math.cos(ang - 0.5f)).toFloat(), (q.y - hd * Math.sin(ang - 0.5f)).toFloat())
         val p2 = PointF((q.x - hd * Math.cos(ang + 0.5f)).toFloat(), (q.y - hd * Math.sin(ang + 0.5f)).toFloat())
         cv.drawPath(Path().apply { moveTo(q.x, q.y); lineTo(p1.x, p1.y); lineTo(p2.x, p2.y); close() }, Paint().apply { color = col; style = Paint.Style.FILL })
+        if (label.isNotEmpty()) { val tp = Paint().apply { color = Color.WHITE; textSize = 36f; isAntiAlias = true; textAlign = Paint.Align.CENTER }; cv.drawText(label.uppercase(), (p.x + q.x) / 2f, (p.y + q.y) / 2f - 20f, tp) }
     }
 }

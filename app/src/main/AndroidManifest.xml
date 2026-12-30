@@ -10,6 +10,7 @@
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
+        <activity android:name=".SettingsActivity" android:theme="@style/Theme.AppCompat.NoActionBar"/>
         <activity android:name=".CaptureRequestActivity" android:theme="@style/Theme.AppCompat.Translucent" android:excludeFromRecents="true" android:exported="false"/>
         <service android:name=".ChessOverlayService" android:exported="false" android:foregroundServiceType="mediaProjection" tools:replace="android:foregroundServiceType"/>
         <service android:name=".ChessAccessibilityService" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="false">
